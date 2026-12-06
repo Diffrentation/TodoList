@@ -22,6 +22,9 @@ export function canEditTeamContent(team, userId) {
 // that's the whole point of locking a task down.
 export function canManageTaskLock(task, team, userId) {
   if (!userId) return false;
+  // Viewers are read-only even when they originally reported the task. This
+  // keeps the task-lock rule consistent with the rest of team permissions.
+  if (team && !canEditTeamContent(team, userId)) return false;
   if (String(task.reporter) === String(userId)) return true;
   return Boolean(team) && canManageTeam(team, userId);
 }
@@ -53,6 +56,16 @@ export async function createDueReminders(tasks, userId) {
     const exists = await Notification.exists({ recipient: userId, type: "due", "metadata.reminderKey": reminderKey });
     if (!exists) await notify({ recipient: userId, type: "due", title: "Task due soon", message: `“${task.title}” is due ${new Date(task.dueDate).toLocaleDateString()}.`, href: `/dashboard?task=${task._id}`, metadata: { taskId: String(task._id), reminderKey } });
   }));
+}
+
+// Used by the protected scheduled endpoint. A reminder is created for every
+// assignee of each qualifying task; the per-day reminder key prevents repeats.
+export async function createScheduledDueReminders(tasks) {
+  await Promise.all(
+    (tasks || []).flatMap((task) =>
+      (task.assignees || []).map((assignee) => createDueReminders([task], assignee))
+    )
+  );
 }
 
 export function requestFingerprint(req) {

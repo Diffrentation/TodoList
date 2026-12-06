@@ -122,8 +122,15 @@ export async function DELETE(req, { params }) {
     const { id } = await params;
     if (!isObjectId(id)) return NextResponse.json({ success: false, message: "Invalid project ID" }, { status: 400 });
     const teamIds = await accessibleTeamIds(user._id);
-    const project = await Project.findOneAndDelete({ _id: id, ...ownershipScope(user._id, teamIds) });
+    const project = await Project.findOne({ _id: id, ...ownershipScope(user._id, teamIds) });
     if (!project) return NextResponse.json({ success: false, message: "Project not found" }, { status: 404 });
+    if (project.team) {
+      const projectTeam = await Team.findById(project.team);
+      if (!canEditTeamContent(projectTeam, user._id)) {
+        return NextResponse.json({ success: false, message: "Your viewer role allows you to view this project but not delete it" }, { status: 403 });
+      }
+    }
+    await Project.deleteOne({ _id: project._id });
     // Retain tasks when a project is removed rather than leaving dangling references.
     await Task.updateMany({ project: id }, { $set: { project: null } });
     return NextResponse.json({ success: true, message: "Project deleted" });

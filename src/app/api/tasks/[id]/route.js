@@ -154,6 +154,13 @@ export async function PUT(req, { params }) {
     if (fields.error) return response(fields.error, 400);
     const linked = await references(body, user._id, id, teamIds, projectIds, assigneePool);
     if (linked.error) return response(linked.error, 400);
+    if (linked.updates.parentTask) {
+      const parentTask = await Task.findById(linked.updates.parentTask);
+      const parentTeam = parentTask?.team ? await Team.findById(parentTask.team) : null;
+      if (parentTask?.locked && !canManageTaskLock(parentTask, parentTeam, user._id)) {
+        return response("This parent task is locked. Only its reporter or a team owner/admin can add subtasks.", 403);
+      }
+    }
     Object.assign(task, fields.updates, linked.updates);
     if (body.archived !== undefined) task.archivedBy = body.archived ? user._id : null;
     if (fields.updates.locked !== undefined) {
@@ -184,8 +191,11 @@ export async function DELETE(req, { params }) {
     const projectIds = await accessibleProjectIds(user._id);
     const task = await Task.findOne({ _id: id, ...taskOwnershipScope(user._id, teamIds, projectIds) });
     if (!task) return response("Task not found", 404);
+    const taskTeam = task.team ? await Team.findById(task.team) : null;
+    if (task.team && !canEditTeamContent(taskTeam, user._id)) {
+      return response("Your viewer role allows you to view this task but not delete it", 403);
+    }
     if (task.locked) {
-      const taskTeam = task.team ? await Team.findById(task.team) : null;
       if (!canManageTaskLock(task, taskTeam, user._id)) return response("This task is locked. Only the reporter or a team owner/admin can delete it.", 403);
     }
     await Task.deleteOne({ _id: task._id });

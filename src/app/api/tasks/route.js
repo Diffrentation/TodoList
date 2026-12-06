@@ -8,7 +8,7 @@ import { authenticateToken } from "@/lib/middleware/auth";
 import { errorHandler } from "@/lib/middleware/errorHandler";
 import { accessibleProjectIds, taskOwnershipScope } from "@/lib/task-access";
 import { syncAcceptedInvitationWork } from "@/lib/team-work";
-import { addActivity, canEditTeamContent, createDueReminders, notifyMany } from "@/lib/collaboration";
+import { addActivity, canEditTeamContent, canManageTaskLock, createDueReminders, notifyMany } from "@/lib/collaboration";
 import {
   isObjectId,
   normalizeDate,
@@ -219,6 +219,14 @@ export async function POST(req) {
     if (fields.error) return NextResponse.json({ success: false, message: fields.error }, { status: 400 });
     const references = await validateReferences(body, user._id, teamIds, projectIds, assigneePool);
     if (references.error) return NextResponse.json({ success: false, message: references.error }, { status: 400 });
+
+    if (references.updates.parentTask) {
+      const parentTask = await Task.findById(references.updates.parentTask);
+      const parentTeam = parentTask?.team ? await Team.findById(parentTask.team) : null;
+      if (parentTask?.locked && !canManageTaskLock(parentTask, parentTeam, user._id)) {
+        return NextResponse.json({ success: false, message: "This parent task is locked. Only its reporter or a team owner/admin can add subtasks." }, { status: 403 });
+      }
+    }
 
     let defaultAssignees = references.updates.assignees || [user._id];
     if (!references.updates.assignees && references.updates.project) {

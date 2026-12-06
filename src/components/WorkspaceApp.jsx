@@ -72,6 +72,13 @@ function isTeamManager(team, userId) {
   const role = team.memberRoles?.[String(userId)] ?? team.memberRoles?.get?.(String(userId));
   return role === "admin";
 }
+function canEditTeamContentClient(team, userId) {
+  if (!team || !userId) return !team;
+  const ownerId = team.owner?._id || team.owner;
+  if (String(ownerId) === String(userId)) return true;
+  const role = team.memberRoles?.[String(userId)] ?? team.memberRoles?.get?.(String(userId));
+  return role === "admin" || role === "editor";
+}
 function initials(person) {
   return `${person?.firstname?.[0] || ""}${person?.lastname?.[0] || ""}`.toUpperCase() || "U";
 }
@@ -610,8 +617,9 @@ function TaskPanel({ task, tasks, teams, user, onClose, onSave, onDelete, onOpen
   };
   const taskTeamId = task.team?._id || task.team || null;
   const taskTeam = teams?.find((item) => item._id === taskTeamId) || (task.team && typeof task.team === "object" ? task.team : null);
-  const isTaskManager = String(task.reporter?._id || task.reporter) === String(user?.id) || isTeamManager(taskTeam, user?.id);
-  const permissionReadOnly = Boolean(draft.locked) && !isTaskManager;
+  const canEditTask = !taskTeam || canEditTeamContentClient(taskTeam, user?.id);
+  const isTaskManager = canEditTask && (String(task.reporter?._id || task.reporter) === String(user?.id) || isTeamManager(taskTeam, user?.id));
+  const permissionReadOnly = !canEditTask || (Boolean(draft.locked) && !isTaskManager);
   const readOnly = !isEditing || permissionReadOnly;
   const teamMembers = taskTeam?.members?.length ? taskTeam.members : (user ? [user] : []);
   const assignedIds = (draft.assignees || []).map((person) => String(person._id || person.id || person));

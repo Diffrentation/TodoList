@@ -104,6 +104,9 @@ JWT_REFRESH_SECRET=<32+ random characters>
 TASKSPACE_DB_NAME=taskspace        # keep this app's data isolated on a shared cluster
 MONGODB_DNS_SERVERS=8.8.8.8,1.1.1.1  # only if your network blocks Atlas SRV DNS lookups
 
+# Required for scheduled due-date reminders in production (use a long random value)
+CRON_SECRET=<long-random-secret>
+
 # Optional — email (OTPs are logged to the server console if omitted)
 SMTP_HOST=smtp.gmail.com
 SMTP_PORT=587
@@ -253,6 +256,8 @@ Deploys cleanly to Vercel — push to a connected repo and set the environment v
 **MongoDB won't connect** — verify `MONGODB_URI`, that the cluster's network access allows your IP (or `0.0.0.0/0` for development), and try setting `MONGODB_DNS_SERVERS` if your network blocks Atlas's SRV DNS lookups.
 
 **OTP emails aren't arriving** — if `SMTP_USER`/`SMTP_PASS` aren't set, OTPs are logged to the server console instead of emailed (this is expected in dev). If SMTP *is* configured and the code still isn't arriving, check spam — it can take a minute to land, and the OTP page shows a resend cooldown rather than letting you spam Resend before that.
+
+**Due-date reminders** — the dashboard creates reminders while an assignee loads tasks, and the protected `/api/internal/due-reminders` endpoint covers users who are offline. The included `vercel.json` schedules it daily at 08:00 UTC on Vercel. Set `CRON_SECRET` in the deployment environment; use another trusted scheduler to call this endpoint with `Authorization: Bearer <CRON_SECRET>` on other hosts.
 
 **Profile image upload fails** — Cloudinary credentials aren't configured; add `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`.
 
