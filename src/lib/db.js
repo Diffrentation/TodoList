@@ -61,6 +61,13 @@ async function connectDB() {
       .catch((error) => {
         console.error("❌ MongoDB connection error:", error.message);
 
+        // A database outage is temporary server unavailability, not an
+        // unexpected application error. Preserve technical details in logs
+        // while API routes return a safe, useful response.
+        error.statusCode = 503;
+        error.publicMessage =
+          "The database is temporarily unavailable. Please try again in a few minutes.";
+
         if (error.message.includes("ECONNREFUSED")) {
           console.error("\n📝 MongoDB Connection Troubleshooting:");
           console.error("   1. Make sure MongoDB is running on your machine");

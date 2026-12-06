@@ -4,6 +4,16 @@ import { NextResponse } from "next/server";
 export function errorHandler(err) {
   console.error("Error:", err);
 
+  // Dependencies can attach a deliberately safe message for recoverable
+  // service failures (for example, a MongoDB connection outage). Do not leak
+  // credentials, hostnames, or driver details to the client.
+  if (err.publicMessage) {
+    return NextResponse.json(
+      { success: false, message: err.publicMessage },
+      { status: err.statusCode || 500 }
+    );
+  }
+
   // Mongoose validation error
   if (err.name === "ValidationError") {
     const errors = Object.values(err.errors).map((e) => e.message);

@@ -25,8 +25,19 @@ export async function POST(req) {
 
     await OTP.deleteMany({ email: normalizedEmail, type: "forgot" });
     const otp = OTP.generateOTP();
-    await OTP.create({ email: normalizedEmail, hashedOTP: otp, expiresAt: new Date(Date.now() + 5 * 60 * 1000), type: "forgot" });
-    await sendOTPEmail(user.email, otp, "forgot");
+    const otpRecord = await OTP.create({ email: normalizedEmail, hashedOTP: otp, expiresAt: new Date(Date.now() + 5 * 60 * 1000), type: "forgot" });
+    const emailResult = await sendOTPEmail(user.email, otp, "forgot");
+
+    // Do not leave a reset code in the database when delivery failed; the
+    // user would otherwise be asked for a code they can never receive.
+    if (!emailResult.success) {
+      await OTP.deleteOne({ _id: otpRecord._id });
+      return NextResponse.json(
+        { success: false, message: "We could not send the reset code. Please try again shortly." },
+        { status: 502 }
+      );
+    }
+
     return NextResponse.json({ success: true, message: privateMessage });
   } catch (error) {
     return errorHandler(error);
