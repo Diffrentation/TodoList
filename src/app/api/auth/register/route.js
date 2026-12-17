@@ -13,14 +13,17 @@ export async function POST(req) {
     await connectDB();
 
     const formData = await req.formData();
-    
+
     const firstname = formData.get("firstname");
     const lastname = formData.get("lastname");
     const email = formData.get("email");
     const password = formData.get("password");
     const phone = formData.get("phone");
-    const inviteToken = typeof formData.get("inviteToken") === "string" ? formData.get("inviteToken") : "";
-    
+    const inviteToken =
+      typeof formData.get("inviteToken") === "string"
+        ? formData.get("inviteToken")
+        : "";
+
     const address = {
       city: formData.get("address.city"),
       state: formData.get("address.state"),
@@ -34,14 +37,14 @@ export async function POST(req) {
     if (!firstname || !lastname || !email || !password || !phone) {
       return NextResponse.json(
         { success: false, message: "All fields are required" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
     if (!address.city || !address.state || !address.pincode) {
       return NextResponse.json(
         { success: false, message: "All address fields are required" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -52,7 +55,7 @@ export async function POST(req) {
     if (existingUser) {
       return NextResponse.json(
         { success: false, message: "Email already registered" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -68,8 +71,12 @@ export async function POST(req) {
       });
       if (!invitation) {
         return NextResponse.json(
-          { success: false, message: "This invitation is invalid or has expired. Ask the team owner to send a new one." },
-          { status: 400 }
+          {
+            success: false,
+            message:
+              "This invitation is invalid or has expired. Ask the team owner to send a new one.",
+          },
+          { status: 400 },
         );
       }
     }
@@ -81,7 +88,9 @@ export async function POST(req) {
       try {
         const bytes = await profileImageFile.arrayBuffer();
         const buffer = Buffer.from(bytes);
-        const result = await uploadImageBuffer(buffer, { folder: "todolist/profiles" });
+        const result = await uploadImageBuffer(buffer, {
+          folder: "todolist/profiles",
+        });
         profileImagePath = result.secure_url;
         profileImagePublicId = result.public_id;
       } catch (error) {
@@ -97,7 +106,7 @@ export async function POST(req) {
       email,
       password,
       phone,
-      role: "user",
+      role: "owner",
       address,
       profileImage: profileImagePath,
       profileImagePublicId,
@@ -117,9 +126,9 @@ export async function POST(req) {
     console.log("[REGISTER] Generated OTP for:", user.email, "OTP:", otp);
 
     // Delete any existing OTPs for this email and type
-    await OTP.deleteMany({ 
-      email: user.email.toLowerCase().trim(), 
-      type: "registration" 
+    await OTP.deleteMany({
+      email: user.email.toLowerCase().trim(),
+      type: "registration",
     });
 
     const otpRecord = await OTP.create({
@@ -142,9 +151,10 @@ export async function POST(req) {
       return NextResponse.json(
         {
           success: false,
-          message: "We could not send the verification code. Please try again shortly.",
+          message:
+            "We could not send the verification code. Please try again shortly.",
         },
-        { status: 502 }
+        { status: 502 },
       );
     }
 
@@ -158,10 +168,9 @@ export async function POST(req) {
         devMode: emailResult.devMode,
         otp: emailResult.devMode ? otp : undefined,
       },
-      { status: 201 }
+      { status: 201 },
     );
   } catch (error) {
     return errorHandler(error);
   }
 }
-

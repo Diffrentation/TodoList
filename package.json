@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "setup-env": "node scripts/setup-env.js",
-    "seed": "node --env-file=.env scripts/seed.mjs"
+    "seed": "node --env-file=.env scripts/seed.mjs",
+    "migrate-user-roles": "node --env-file=.env scripts/migrate-user-roles.mjs"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",
